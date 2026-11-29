@@ -1,0 +1,45 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "outl",
+  "version": "0.1.0",
+  "description": "Work with outl workspaces using the outl CLI and MCP server, and skills for the outl Markdown dialect, queries, journals, structured notes, import and workspace health.",
+  "author": {
+    "name": "outl",
+    "url": "https://outl.app/"
+  },
+  "homepage": "https://outl.app/",
+  "repository": "https://github.com/outlmd/outl-skills",
+  "license": "MIT",
+  "keywords": [
+    "outl",
+    "outliner",
+    "markdown",
+    "local-first",
+    "pkm",
+    "notes",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "outl",
+        "shortDescription": "Work with your local outl workspace",
+        "longDescription": "Search, read, capture and structure notes in a local outl workspace. Write the outl Markdown dialect (blocks, properties, tasks, links, block references), run block queries, drive the outl CLI and MCP server safely, and keep journals and structured notes tidy.\n\nThe CLI and MCP skills need the outl binary on the machine that runs the agent. The Markdown and query skills only describe formats, so they also work in chat.",
+        "category": "Productivity",
+        "developerName": "outl",
+        "defaultPrompt": [
+          "What did I decide about the migration last week? Search my journals.",
+          "Add a TODO to today's journal and link it to the project page.",
+          "Turn these meeting notes into an outl page with real nested blocks."
+        ],
+        "websiteURL": "https://outl.app/",
+        "supportURL": "https://github.com/outlmd/outl/issues",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png",
+        "logoDark": "./assets/icon.png",
+        "composerIconDark": "./assets/icon.png"
+      }
+    }
+  }
+}

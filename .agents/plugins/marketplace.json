@@ -1,0 +1,20 @@
+{
+  "name": "outl-skills",
+  "interface": {
+    "displayName": "outl Skills"
+  },
+  "plugins": [
+    {
+      "name": "outl",
+      "source": {
+        "source": "local",
+        "path": "./plugins/outl"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

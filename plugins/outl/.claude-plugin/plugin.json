@@ -1,0 +1,22 @@
+{
+  "name": "outl",
+  "version": "0.1.0",
+  "description": "Work with outl workspaces using the outl CLI and MCP server, and skills for the outl Markdown dialect, queries, journals, structured notes, import and workspace health.",
+  "author": {
+    "name": "outl",
+    "url": "https://outl.app/"
+  },
+  "homepage": "https://outl.app/",
+  "repository": "https://github.com/outlmd/outl-skills",
+  "license": "MIT",
+  "keywords": [
+    "outl",
+    "outliner",
+    "markdown",
+    "local-first",
+    "pkm",
+    "notes",
+    "mcp"
+  ],
+  "icon": "./assets/icon.png"
+}

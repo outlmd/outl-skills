@@ -1,0 +1,5 @@
+{
+  "name": "outl",
+  "version": "0.1.0",
+  "description": "Work with outl workspaces using the outl CLI and MCP server, and skills for the outl Markdown dialect, queries, journals, structured notes, import and workspace health."
+}
