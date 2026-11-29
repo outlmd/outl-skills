@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "outl",
+  "displayName": "outl",
+  "version": "0.1.0",
+  "description": "Work with outl workspaces using the outl CLI and MCP server, and skills for the outl Markdown dialect, queries, journals, structured notes, import and workspace health.",
+  "author": {
+    "name": "outl",
+    "url": "https://outl.app/"
+  },
+  "homepage": "https://outl.app/",
+  "repository": "https://github.com/outlmd/outl-skills",
+  "license": "MIT",
+  "keywords": [
+    "outl",
+    "outliner",
+    "markdown",
+    "local-first",
+    "pkm",
+    "notes",
+    "mcp"
+  ],
+  "logo": "assets/icon.png",
+  "suggestedPrompts": [
+    "What did I decide about the migration last week? Search my journals.",
+    "Add a TODO to today's journal and link it to the project page.",
+    "Turn these meeting notes into an outl page with real nested blocks."
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "outl-skills",
+  "owner": {
+    "name": "outl"
+  },
+  "metadata": {
+    "description": "Agent Skills for outl: the Markdown dialect, queries, the CLI, the MCP server, journals, structured notes, import and workspace health."
+  },
+  "plugins": [
+    {
+      "name": "outl",
+      "source": "./plugins/outl",
+      "description": "Work with outl workspaces using the outl CLI and MCP server, and skills for the outl Markdown dialect, queries, journals, structured notes, import and workspace health."
+    }
+  ]
+}
