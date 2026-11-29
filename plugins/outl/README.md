@@ -15,6 +15,10 @@ In Codex, run `codex plugin marketplace add outlmd/outl-skills` and install outl
 
 In Antigravity, run `agy plugin install https://github.com/outlmd/outl-skills`.
 
+In Grok Build, run `grok plugin marketplace add outlmd/outl-skills` and `grok plugin install outl --trust`. These commands have not been run against a live install; see [docs/grok.md](../../docs/grok.md).
+
+In Grok Bot, ask the Bot to save each skill as a private skill; see [docs/grok-bot.md](../../docs/grok-bot.md).
+
 For GitHub Copilot, OpenCode, Cursor and other agents, run `npx skills add https://github.com/outlmd/outl-skills`.
 
 ## Requirements
