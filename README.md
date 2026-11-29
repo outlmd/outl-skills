@@ -87,6 +87,21 @@ claude mcp add outl --scope user -- outl --workspace /Users/you/notes mcp serve
 
 The `outl-mcp` skill covers other hosts.
 
+### Grok
+
+Grok Build, xAI's terminal coding agent, loads skills natively:
+
+```sh
+grok plugin marketplace add outlmd/outl-skills
+grok plugin install outl --trust
+```
+
+These commands follow the official Grok marketplace syntax but have not been run against a live Grok Build install. A copy fallback and the MCP setup are in [docs/grok.md](docs/grok.md). Grok on grok.com and in the Grok apps has no documented Agent Skills loader, and a custom connector there cannot use stdio `outl mcp serve`. Details are on the same page.
+
+### Grok Bot
+
+Grok Bot is a separate product from Grok. In a one-to-one chat, ask the Bot to save each skill as a private skill, linking the `SKILL.md` on GitHub. The steps, the skill links and the MCP limits are in [docs/grok-bot.md](docs/grok-bot.md).
+
 ## Quick example
 
 Ask the agent:

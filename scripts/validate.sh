@@ -40,7 +40,7 @@ for m in .agents/plugins/marketplace.json .cursor-plugin/marketplace.json; do jq
 ok "manifests agree on version $(echo "$versions" | head -1)"
 
 # 3. Punctuation rule: no em dash, en dash or spaced double hyphen in anything we ship
-if grep -rIn --exclude-dir=.git --exclude=validate.sh -e '—' -e '–' -e ' -- ' . | grep -v 'claude mcp add'; then
+if grep -rIn --exclude-dir=.git --exclude=validate.sh -e '—' -e '–' -e ' -- ' . | grep -v -e 'claude mcp add' -e 'grok mcp add'; then
   bad "found an em dash, en dash or ' -- ' (see above)"
 else
   ok "no em dash, en dash or ' -- '"
