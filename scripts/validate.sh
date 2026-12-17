@@ -4,7 +4,8 @@
 #   ./scripts/validate.sh                 structure, manifests, punctuation, examples, CLI snippets
 #   OUTL_SRC=~/src/outl ./scripts/validate.sh   also parses every ```query fence with outl's runtime
 #
-# Needs: bash, jq, python3. The example and CLI checks need an `outl` binary on PATH (or OUTL_BIN).
+# Needs: bash, jq, python3 (shellcheck is used when present). The example, CLI and memory-hook checks
+# against a real server need an `outl` binary on PATH (or OUTL_BIN).
 # Everything runs in a temporary directory with its own HOME and OUTL_DEVICE_DIR, so it never
 # touches your real workspace or ~/.config/outl.
 set -uo pipefail
@@ -13,9 +14,10 @@ root="$PWD"
 fail=0
 bad() { echo "FAIL: $*" >&2; fail=1; }
 ok()  { echo "ok:   $*"; }
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
 # 1. Skill structure
-for dir in plugins/outl/skills/*/; do
+for dir in plugins/*/skills/*/; do
   name="$(basename "$dir")"
   f="$dir/SKILL.md"
   [[ -f "$f" ]] || { bad "$name: no SKILL.md"; continue; }
@@ -31,16 +33,74 @@ for dir in plugins/outl/skills/*/; do
 done
 ok "skill frontmatter and links"
 
-# 2. Manifests
-versions="$(for m in plugins/outl/plugin.json plugins/outl/.claude-plugin/plugin.json plugins/outl/.cursor-plugin/plugin.json \
-  plugins/outl/.antigravity-plugin/plugin.json plugins/outl/gemini-extension.json; do jq -r .version "$m" || bad "$m is not valid JSON"; done; \
-  jq -r '.plugins[0].version' .claude-plugin/marketplace.json)"
-[[ "$(echo "$versions" | sort -u | wc -l)" == 1 ]] || bad "manifest versions differ: $(echo $versions)"
+# 2. Manifests: every plugin has one version across its manifests and its marketplace entry
+for pdir in plugins/*/; do
+  p="$(basename "$pdir")"
+  list=(plugin.json .claude-plugin/plugin.json .cursor-plugin/plugin.json)
+  [[ "$p" == outl ]] && list+=(.antigravity-plugin/plugin.json gemini-extension.json)
+  versions="$(for m in "${list[@]}"; do jq -r .version "$pdir$m" || bad "$pdir$m is not valid JSON"; done; \
+    jq -r --arg n "$p" '.plugins[] | select(.name == $n) | .version' .claude-plugin/marketplace.json)"
+  [[ "$(echo "$versions" | sort -u | wc -l)" == 1 ]] || bad "$p: manifest versions differ: $(echo $versions)"
+  for m in .claude-plugin/marketplace.json .cursor-plugin/marketplace.json; do
+    jq -e --arg n "$p" '.plugins[] | select(.name == $n and .source == "./plugins/" + $n)' "$m" >/dev/null || bad "$p is not listed in $m"
+  done
+  jq -e --arg n "$p" '.plugins[] | select(.name == $n and .source.path == "./plugins/" + $n)' .agents/plugins/marketplace.json >/dev/null \
+    || bad "$p is not listed in .agents/plugins/marketplace.json"
+  ok "$p: manifests and marketplaces agree on version $(echo "$versions" | head -1)"
+done
 for m in .agents/plugins/marketplace.json .cursor-plugin/marketplace.json; do jq -e . "$m" >/dev/null || bad "$m is not valid JSON"; done
-ok "manifests agree on version $(echo "$versions" | head -1)"
+
+# 2b. outl-memory: config files, paths, shell and python syntax
+M=plugins/outl-memory
+for f in claude-mcp.json cursor-mcp.json mcp.json hooks/hooks.json hooks/cursor-hooks.json; do jq -e . "$M/$f" >/dev/null || bad "$M/$f is not valid JSON"; done
+jq -e '.version == 1 and (.hooks | has("sessionStart", "preCompact", "stop"))' "$M/hooks/cursor-hooks.json" >/dev/null \
+  || bad "$M/hooks/cursor-hooks.json needs version 1 and sessionStart, preCompact, stop"
+jq -e '.hooks | has("SessionStart", "PreCompact", "Stop")' "$M/hooks/hooks.json" >/dev/null \
+  || bad "$M/hooks/hooks.json needs SessionStart, PreCompact, Stop"
+# every path a config points at must exist, and scripts must be executable
+refs="$(grep -ohE '_PLUGIN_ROOT\}"?/[A-Za-z0-9_./-]+' "$M/claude-mcp.json" "$M/cursor-mcp.json" "$M/hooks/hooks.json" "$M/hooks/cursor-hooks.json" | sed -E 's/^[^/]*\///')"
+for r in $refs; do [[ -x "$M/$r" ]] || bad "$M: $r is missing or not executable"; done
+jq -e '.mcpServers.outl.command == "./scripts/outl-memory-mcp"' "$M/mcp.json" >/dev/null || bad "$M/mcp.json must launch ./scripts/outl-memory-mcp"
+[[ ! -e "$M/.mcp.json" ]] || bad "$M/.mcp.json would be read by Codex and Claude Code with the wrong root variable"
+r="$(jq -r '.mcpServers // empty' "$M/.claude-plugin/plugin.json")"
+[[ -n "$r" && -e "$M/$r" ]] || bad "$M/.claude-plugin/plugin.json: mcpServers points at missing '$r'"
+for key in skills rules mcpServers hooks; do
+  r="$(jq -r --arg k "$key" '.[$k] // empty | strings' "$M/.cursor-plugin/plugin.json")"
+  [[ -z "$r" || -e "$M/$r" ]] || bad "$M/.cursor-plugin/plugin.json: $key points at missing $r"
+done
+for r in $(jq -r '.logo // empty' "$M/.cursor-plugin/plugin.json") $(jq -r '.icon // empty' "$M/.claude-plugin/plugin.json"); do
+  [[ -e "$M/$r" ]] || bad "$M: missing $r"
+done
+grep -q '^alwaysApply: true$' "$M/rules/outl-memory.mdc" || bad "$M/rules/outl-memory.mdc needs alwaysApply: true"
+for f in "$M"/scripts/*; do
+  if head -1 "$f" | grep -q python; then
+    python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$f" || bad "$f does not parse"
+  else
+    sh -n "$f" || bad "$f fails sh -n"
+    command -v shellcheck >/dev/null && { shellcheck -s sh "$f" || bad "$f fails shellcheck"; }
+  fi
+done
+ok "outl-memory: configs, paths, scripts"
+
+# 2c. outl-memory hooks fail open and the MCP wrapper keeps stdout clean, with no outl installed
+for host in cursor claude; do
+  out="$(printf '{"workspace_roots":["/tmp"],"cwd":"/tmp"}' | OUTL_BIN=/nonexistent "$M/scripts/session-start" "$host")"; rc=$?
+  [[ $rc == 0 && "$out" == "{}" ]] || bad "session-start $host without outl: rc=$rc out=$out"
+done
+out="$(OUTL_BIN=/nonexistent "$M/scripts/outl-memory-mcp" </dev/null 2>"$tmp/mcp.err")"; rc=$?
+[[ $rc != 0 && -z "$out" && -s "$tmp/mcp.err" ]] || bad "outl-memory-mcp without outl: rc=$rc stdout=$out"
+jq -e '.user_message | length > 0' <("$M/scripts/pre-compact" cursor) >/dev/null || bad "pre-compact cursor output"
+[[ -n "$("$M/scripts/pre-compact" claude)" ]] || bad "pre-compact claude output"
+[[ "$(printf '{"loop_count":0}' | "$M/scripts/stop" cursor)" == "{}" ]] || bad "stop must be off by default"
+on() { printf '%s' "$2" | OUTL_MEMORY_SAVE_REMINDER=1 "$M/scripts/stop" "$1"; }
+on cursor '{"loop_count":0}' | jq -e '.followup_message | length > 0' >/dev/null || bad "stop cursor loop 0 should remind"
+[[ "$(on cursor '{"loop_count":1}')" == "{}" ]] || bad "stop cursor loop 1 must stay quiet"
+on claude '{"stop_hook_active":false}' | jq -e '.decision == "block"' >/dev/null || bad "stop claude should remind"
+[[ "$(on claude '{"stop_hook_active":true}')" == "{}" ]] || bad "stop claude with stop_hook_active must stay quiet"
+ok "outl-memory: hooks fail open, wrapper exits non-zero without outl"
 
 # 3. Punctuation rule: no em dash, en dash or spaced double hyphen in anything we ship
-if grep -rIn --exclude-dir=.git --exclude=validate.sh -e '—' -e '–' -e ' -- ' . | grep -v -e 'claude mcp add' -e 'grok mcp add'; then
+if grep -rIn --exclude-dir=.git --exclude=validate.sh -e '—' -e '–' -e ' -- ' . | grep -v -e 'claude mcp add' -e 'grok mcp add' -e 'codex mcp add'; then
   bad "found an em dash, en dash or ' -- ' (see above)"
 else
   ok "no em dash, en dash or ' -- '"
@@ -48,10 +108,9 @@ fi
 
 # 4. Examples and CLI snippets against a real outl
 bin="${OUTL_BIN:-$(command -v outl || true)}"
-if [[ -z "$bin" ]]; then
-  echo "skip: no outl binary, example and CLI checks not run" >&2
+if [[ -z "$bin" ]] || ! command -v "$bin" >/dev/null 2>&1; then
+  echo "skip: no usable outl binary, example and CLI checks not run" >&2
 else
-  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
   export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" OUTL_DEVICE_DIR="$tmp/device"
   mkdir -p "$HOME" "$OUTL_DEVICE_DIR"
   outl() { "$bin" "$@"; }
@@ -106,6 +165,34 @@ JSON
   [[ "$(echo "$first" | jq -r .status)" == created && "$(echo "$second" | jq -r .status)" == exists ]] || bad "append-once is not idempotent: $first / $second"
   [[ "$(o daily get 2026-11-27 | grep -c 'Sync | 15:00')" == 1 ]] || bad "append-once duplicated the block"
   ok "outl-append-once.py is idempotent"
+
+  # 4d. outl-memory against a real outl: hook output and MCP wrapper
+  mem="$tmp/mem"; proj="$tmp/my-proj"; outl init "$mem" >/dev/null || bad "outl init for memory"
+  git init -q "$proj"
+  m() { outl -w "$mem" "$@"; }
+  m page create agent-memory-global --title "agent-memory/global" >/dev/null || bad "memory: page create global"
+  m page create agent-memory-my-proj --title "agent-memory/my-proj" >/dev/null || bad "memory: page create project"
+  add() {
+    m block append-tree --page "$1" --tree - --json <<<"{\"text\": \"$2\"}" | jq -r '.data.tree.id'
+  }
+  add agent-memory-global '#memory #memory/preference Answer in short sentences [[2026-12-17]]' >/dev/null
+  old="$(add agent-memory-my-proj '#memory #memory/decision Use squash merges [[2026-12-17]]')"
+  add agent-memory-my-proj '#memory #memory/decision Use rebase merges [[2026-12-18]]' >/dev/null
+  m block prop set "$old" memory-status=superseded --json >/dev/null || bad "memory: prop set superseded"
+  for host in cursor claude; do
+    if [[ $host == cursor ]]; then in="{\"workspace_roots\":[\"$proj\"]}"; else in="{\"cwd\":\"$proj\"}"; fi
+    out="$(printf '%s' "$in" | OUTL_BIN="$bin" "$M/scripts/session-start" "$host" "$mem")"
+    echo "$out" | jq -e . >/dev/null || bad "session-start $host is not JSON: $out"
+    case "$out" in *"rebase merges"*"short sentences"* | *"short sentences"*"rebase merges"*) ;; *) bad "session-start $host misses live memories: $out" ;; esac
+    case "$out" in *"squash merges"*) bad "session-start $host shows the superseded memory" ;; esac
+  done
+  out="$(printf '{"cwd":"%s"}' "$tmp" | OUTL_BIN="$bin" "$M/scripts/session-start" claude "$tmp/no-such-workspace")"
+  [[ "$out" == "{}" ]] || bad "session-start with a bad workspace should print {}: $out"
+  req='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{}}}'
+  req2='{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+  n="$(printf '%s\n%s\n' "$req" "$req2" | OUTL_BIN="$bin" OUTL_MEMORY_WORKSPACE="$mem" "$M/scripts/outl-memory-mcp" 2>/dev/null | jq -s '[.[] | select(.id == 2)][0].result.tools | length')"
+  [[ "${n:-0}" -ge 48 ]] || bad "outl-memory-mcp tools/list returned ${n:-0} tools, expected 48 or more"
+  ok "outl-memory: hook output skips superseded memories, MCP wrapper lists $n tools"
 fi
 
 # 5. Query fences, with an outl checkout

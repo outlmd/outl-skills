@@ -1,0 +1,27 @@
+#!/bin/sh
+# stop hook: asks the agent once, at the end of a loop, to save durable memories.
+# OFF by default because it adds one more turn to every loop. Fails open.
+#
+#   stop <cursor|claude> [save-reminder]
+#
+# Turn it on with OUTL_MEMORY_SAVE_REMINDER=1 (or CLAUDE_PLUGIN_OPTION_SAVE_REMINDER, or the
+# save_reminder setting). It fires only on the first stop of a loop: Cursor and Grok Build
+# `loop_count` 0, Claude Code `stop_hook_active` false, so it never chains into itself.
+
+here="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+host="${1:-cursor}"
+on="${2:-${OUTL_MEMORY_SAVE_REMINDER:-${CLAUDE_PLUGIN_OPTION_SAVE_REMINDER:-}}}"
+
+empty() { echo '{}'; exit 0; }
+
+case "$on" in 1 | true | TRUE | True) ;; *) empty ;; esac
+command -v python3 >/dev/null 2>&1 || empty
+python3 -I "$here/memory-hook.py" stop "$host" 2>/dev/null || empty
+
+msg="Before you finish: if this session produced a decision, preference, convention or learning worth keeping, save it to outl memory with the outl-memory skill (search first, no secrets). If there is nothing to save, say so in one line."
+if [ "$host" = "claude" ]; then
+  printf '{"decision":"block","reason":"%s"}\n' "$msg"
+else
+  printf '{"followup_message":"%s"}\n' "$msg"
+fi
+exit 0

@@ -1,0 +1,9 @@
+---
+description: Persistent agent memory lives in the user's outl workspace
+alwaysApply: true
+---
+
+- Persistent memory lives in outl, on the pages `agent-memory-global` and `agent-memory-<project>`.
+- Before you start a task, or decide something, recall with the outl-memory skill.
+- Save durable decisions, preferences, conventions and learnings through the outl-memory skill, one block each.
+- Never save secrets, tokens, passwords or personal data the user did not ask to keep.

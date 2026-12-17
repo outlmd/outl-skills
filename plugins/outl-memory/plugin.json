@@ -1,0 +1,45 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "outl-memory",
+  "version": "0.1.0",
+  "description": "Make a local outl workspace the persistent memory of your coding agent: a skill to recall and save decisions, preferences and conventions, an MCP server, and session hooks. No account, no API key, no network.",
+  "author": {
+    "name": "outl",
+    "url": "https://outl.app/"
+  },
+  "homepage": "https://outl.app/",
+  "repository": "https://github.com/outlmd/outl-skills",
+  "license": "MIT",
+  "keywords": [
+    "outl",
+    "memory",
+    "agent-memory",
+    "outliner",
+    "markdown",
+    "local-first",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "outl memory",
+        "shortDescription": "Use a local outl workspace as agent memory",
+        "longDescription": "Make a local outl workspace the persistent memory of your coding agent. Decisions, preferences and conventions are saved as blocks on plain Markdown pages you own, and recalled at the start of a task. No account, no API key, no network.\n\nNeeds the outl binary on the machine that runs the agent. Codex runs the skill and the MCP server, not the session hooks.",
+        "category": "Productivity",
+        "developerName": "outl",
+        "defaultPrompt": [
+          "What did we decide about this project before? Check my outl memory.",
+          "Remember that we use squash merges in this repo.",
+          "Forget the memory about the old deploy script."
+        ],
+        "websiteURL": "https://outl.app/",
+        "supportURL": "https://github.com/outlmd/outl/issues",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png",
+        "logoDark": "./assets/icon.png",
+        "composerIconDark": "./assets/icon.png"
+      }
+    }
+  }
+}

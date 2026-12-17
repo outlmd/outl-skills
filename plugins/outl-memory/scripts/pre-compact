@@ -1,0 +1,17 @@
+#!/bin/sh
+# preCompact hook: before the context is summarised, remind the agent to save durable decisions.
+# Does not call outl and does not read stdin. Fails open.
+#
+#   pre-compact <cursor|claude>
+#
+# Cursor and Grok Build: a JSON `user_message`.
+# Claude Code: stdout of a PreCompact hook is used as instructions for the compaction summary.
+
+msg="Before this context is summarised: list any decisions, preferences, conventions or learnings from this session that are not yet saved to outl memory, so they survive and can be saved with the outl-memory skill. Never include secrets."
+
+if [ "${1:-cursor}" = "claude" ]; then
+  printf '%s\n' "$msg"
+else
+  printf '{"user_message":"%s"}\n' "$msg"
+fi
+exit 0

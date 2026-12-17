@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "outl": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/outl-memory-mcp",
+      "args": [],
+      "env": {
+        "OUTL_MEMORY_WORKSPACE": "${user_config.workspace}"
+      }
+    }
+  }
+}
