@@ -18,6 +18,7 @@
     "notes",
     "mcp"
   ],
-  "logo": "assets/icon.png",
-  "skills": "./skills/"
+  "logo": "assets/icon-plate.png",
+  "skills": "./skills/",
+  "mcpServers": "./cursor-mcp.json"
 }

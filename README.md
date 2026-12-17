@@ -39,13 +39,21 @@ From inside a Claude Code session:
 
 To pick up new skills later: `claude plugin update outl@outl-skills`.
 
-### Codex
+### Codex / ChatGPT
+
+On OpenAI hosts the `outl` plugin also declares a local MCP server. `scripts/outl-mcp` starts `outl mcp serve` on your computer, so the `outl` binary has to be installed there.
+
+The plugin is not in the OpenAI plugin directory yet. Until it is, install it from this repository's marketplace, `.agents/plugins/marketplace.json`:
 
 ```sh
 codex plugin marketplace add outlmd/outl-skills
 ```
 
 Then install the `outl` plugin from the plugin directory in Codex.
+
+In the OpenAI plugin directory it will show as "Desktop only": it installs from the ChatGPT desktop app, runs in local threads, and needs the `outl` binary on that computer.
+
+The server opens the workspace in `OUTL_WORKSPACE`, or the one you last opened in the outl app. If you never opened one there, it finds no workspace, so set `OUTL_WORKSPACE` to your notes folder. Set it too if you use more than one workspace, because the last one can change under you. Desktop apps do not read your shell `PATH`, so `scripts/outl-mcp` also looks in the Homebrew, Nix profile and `~/.local/bin` locations. Set `OUTL_BIN` to use another binary.
 
 ### Cursor
 
@@ -161,6 +169,8 @@ OUTL_SRC=~/src/outl ./scripts/validate.sh     # with an outl checkout, also chec
 Open a pull request on this repository. Do not invent outl syntax: add or change examples only if a real `outl` build accepts them. Run the script above before you send the PR.
 
 Update a plugin version in every manifest with `./scripts/bump.sh patch`, or `./scripts/bump.sh outl-memory patch` for the memory plugin. The script also accepts `major`, `minor`, or an explicit version like `0.2.0`.
+
+Build the ZIP for the OpenAI plugin directory with `./scripts/package-openai.sh`. It writes `dist/outl-openai-<version>.zip`, with `plugin.json` and `mcp.json` at the root and no other host's manifest. `scripts/validate.sh` builds it too and checks the listing limits.
 
 Gemini CLI reads the latest GitHub release. Publish a release tagged with the version number (for example `0.1.0`). The workflow attaches `outl-gemini.tar.gz`. Do not attach any other file to that release.
 

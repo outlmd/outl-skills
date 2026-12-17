@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "outl": {
+      "type": "stdio",
+      "command": "./scripts/outl-mcp",
+      "args": [],
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  }
+}

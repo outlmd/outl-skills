@@ -24,9 +24,10 @@
       "requires_local_executor": true,
       "interface": {
         "displayName": "outl",
-        "shortDescription": "Work with your local outl workspace",
-        "longDescription": "Search, read, capture and structure notes in a local outl workspace. Write the outl Markdown dialect (blocks, properties, tasks, links, block references), run block queries, drive the outl CLI and MCP server safely, and keep journals and structured notes tidy.\n\nThe CLI and MCP skills need the outl binary on the machine that runs the agent. The Markdown and query skills only describe formats, so they also work in chat.",
+        "shortDescription": "Notes in your outl workspace",
+        "longDescription": "Search, read, capture and structure notes in a local outl workspace. Write the outl Markdown dialect (blocks, properties, tasks, links, block references), run block queries, drive the outl CLI and MCP server safely, and keep journals and structured notes tidy.\n\nThe plugin starts the outl MCP server on your computer, so it needs the outl binary installed (https://outl.app/docs/getting-started). It opens the workspace in OUTL_WORKSPACE, or the one you last opened in the outl app, so set OUTL_WORKSPACE if you never opened one there.",
         "category": "Productivity",
+        "capabilities": [],
         "developerName": "outl",
         "defaultPrompt": [
           "What did I decide about the migration last week? Search my journals.",
@@ -35,6 +36,7 @@
         ],
         "websiteURL": "https://outl.app/",
         "supportURL": "https://github.com/outlmd/outl/issues",
+        "privacyPolicyURL": "https://outl.app/privacy",
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png",
         "logoDark": "./assets/icon.png",

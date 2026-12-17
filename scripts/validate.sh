@@ -4,7 +4,7 @@
 #   ./scripts/validate.sh                 structure, manifests, punctuation, examples, CLI snippets
 #   OUTL_SRC=~/src/outl ./scripts/validate.sh   also parses every ```query fence with outl's runtime
 #
-# Needs: bash, jq, python3 (shellcheck is used when present). The example, CLI and memory-hook checks
+# Needs: bash, jq, python3, zip and unzip (shellcheck is used when present). The example, CLI and memory-hook checks
 # against a real server need an `outl` binary on PATH (or OUTL_BIN).
 # Everything runs in a temporary directory with its own HOME and OUTL_DEVICE_DIR, so it never
 # touches your real workspace or ~/.config/outl.
@@ -40,7 +40,7 @@ for pdir in plugins/*/; do
   [[ "$p" == outl ]] && list+=(.antigravity-plugin/plugin.json gemini-extension.json)
   versions="$(for m in "${list[@]}"; do jq -r .version "$pdir$m" || bad "$pdir$m is not valid JSON"; done; \
     jq -r --arg n "$p" '.plugins[] | select(.name == $n) | .version' .claude-plugin/marketplace.json)"
-  [[ "$(echo "$versions" | sort -u | wc -l)" == 1 ]] || bad "$p: manifest versions differ: $(echo $versions)"
+  (( $(echo "$versions" | sort -u | wc -l) == 1 )) || bad "$p: manifest versions differ: $(echo $versions)"
   for m in .claude-plugin/marketplace.json .cursor-plugin/marketplace.json; do
     jq -e --arg n "$p" '.plugins[] | select(.name == $n and .source == "./plugins/" + $n)' "$m" >/dev/null || bad "$p is not listed in $m"
   done
@@ -72,12 +72,13 @@ for r in $(jq -r '.logo // empty' "$M/.cursor-plugin/plugin.json") $(jq -r '.ico
   [[ -e "$M/$r" ]] || bad "$M: missing $r"
 done
 grep -q '^alwaysApply: true$' "$M/rules/outl-memory.mdc" || bad "$M/rules/outl-memory.mdc needs alwaysApply: true"
+# SC2088 is off: the wrappers' case patterns match a literal "~/" on purpose, to expand it themselves.
 for f in "$M"/scripts/*; do
   if head -1 "$f" | grep -q python; then
     python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$f" || bad "$f does not parse"
   else
     sh -n "$f" || bad "$f fails sh -n"
-    command -v shellcheck >/dev/null && { shellcheck -s sh "$f" || bad "$f fails shellcheck"; }
+    command -v shellcheck >/dev/null && { shellcheck -s sh -e SC2088 "$f" || bad "$f fails shellcheck"; }
   fi
 done
 ok "outl-memory: configs, paths, scripts"
@@ -98,6 +99,70 @@ on cursor '{"loop_count":0}' | jq -e '.followup_message | length > 0' >/dev/null
 on claude '{"stop_hook_active":false}' | jq -e '.decision == "block"' >/dev/null || bad "stop claude should remind"
 [[ "$(on claude '{"stop_hook_active":true}')" == "{}" ]] || bad "stop claude with stop_hook_active must stay quiet"
 ok "outl-memory: hooks fail open, wrapper exits non-zero without outl"
+
+# 2d. outl for the OpenAI plugin directory: listing limits, MCP config, and the ZIP layout
+P=plugins/outl
+I="$P/plugin.json"
+ui='.extensions["com.openai"].interface'
+need() { jq -e "$1" "$I" >/dev/null || bad "$I: $2"; }
+need '.extensions["com.openai"].requires_local_executor == true' "requires_local_executor must be true"
+need "$ui.displayName | type == \"string\" and length > 0 and length <= 30" "displayName must be 1 to 30 characters"
+need "$ui.shortDescription | type == \"string\" and length > 0 and length <= 30" "shortDescription must be 1 to 30 characters"
+need "$ui.longDescription | type == \"string\" and length > 0 and length <= 4000" "longDescription must be 1 to 4000 characters"
+need "$ui.capabilities | type == \"array\" and length <= 20 and all(type == \"string\" and length > 0 and length <= 120)" "capabilities must be an array of at most 20 short strings"
+need "$ui.defaultPrompt | type == \"array\" and length <= 3 and all(type == \"string\" and length > 0 and length <= 128) and (unique | length) == length" "defaultPrompt must be at most 3 unique prompts of 1 to 128 characters"
+for k in logo composerIcon logoDark composerIconDark; do
+  r="$(jq -r --arg k "$k" "${ui}[\$k] // empty" "$I")"
+  [[ -z "$r" && ( $k == logoDark || $k == composerIconDark ) ]] && continue
+  [[ "$r" == ./* ]] || bad "$I: $k must be a path starting with ./, got '$r'"
+  [[ -f "$P/$r" ]] || bad "$I: $k points at missing $r"
+done
+for k in websiteURL supportURL privacyPolicyURL termsOfServiceURL; do
+  r="$(jq -r --arg k "$k" "${ui}[\$k] // empty" "$I")"
+  if [[ -z "$r" ]]; then echo "todo: $I has no $k, the directory submission asks for it" >&2; continue; fi
+  [[ "$r" == https://* ]] || bad "$I: $k must be an https URL, got '$r'"
+done
+jq -e '[.. | objects | keys[]] | any(. == "hooks" or . == "apps") | not' "$I" >/dev/null || bad "$I declares hooks or apps, which the OpenAI directory rejects"
+jq -e '.mcpServers | length == 1' "$P/mcp.json" >/dev/null || bad "$P/mcp.json must declare exactly one MCP server"
+jq -e '.mcpServers.outl | .type == "stdio" and .command == "./scripts/outl-mcp"' "$P/mcp.json" >/dev/null \
+  || bad "$P/mcp.json: the outl server must be stdio and launch ./scripts/outl-mcp (clients do not expand \${PLUGIN_ROOT} in command)"
+[[ -x "$P/scripts/outl-mcp" ]] || bad "$P/scripts/outl-mcp is missing or not executable"
+[[ ! -e "$P/.mcp.json" ]] || bad "$P/.mcp.json would be read by Codex and Claude Code with the wrong root variable"
+# Cursor and Grok Build read a root mcp.json unless the manifest names another file, and they do not expand ${PLUGIN_ROOT}.
+r="$(jq -r '.mcpServers // empty' "$P/.cursor-plugin/plugin.json")"
+[[ "$r" == ./cursor-mcp.json ]] || bad "$P/.cursor-plugin/plugin.json must set mcpServers to ./cursor-mcp.json, or Cursor loads mcp.json"
+jq -e '.mcpServers.outl.command == "${CURSOR_PLUGIN_ROOT}/scripts/outl-mcp"' "$P/cursor-mcp.json" >/dev/null || bad "$P/cursor-mcp.json must launch \${CURSOR_PLUGIN_ROOT}/scripts/outl-mcp"
+for r in $(jq -r '.logo // empty' "$P/.cursor-plugin/plugin.json" "$P/.antigravity-plugin/plugin.json") $(jq -r '.icon // empty' "$P/.claude-plugin/plugin.json"); do
+  [[ -f "$P/${r#./}" ]] || bad "$P: a manifest points at missing $r"
+done
+sh -n "$P/scripts/outl-mcp" || bad "$P/scripts/outl-mcp fails sh -n"
+command -v shellcheck >/dev/null && { shellcheck -s sh -e SC2088 "$P/scripts/outl-mcp" || bad "$P/scripts/outl-mcp fails shellcheck"; }
+out="$(OUTL_BIN=/nonexistent "$P/scripts/outl-mcp" </dev/null 2>"$tmp/outl-mcp.err")"; rc=$?
+[[ $rc != 0 && -z "$out" && -s "$tmp/outl-mcp.err" ]] || bad "outl-mcp without outl: rc=$rc stdout=$out"
+
+# smoke test: build the ZIP and check what the portal will see at its root
+zipf="$tmp/openai/outl-openai.zip"
+if ./scripts/package-openai.sh "$zipf" >/dev/null; then
+  entries="$(unzip -Z1 "$zipf")" listing="$(unzip -l "$zipf")"
+  grep -qE ' plugin\.json$' <<<"$listing" || bad "ZIP: no plugin.json at the root"
+  grep -qE ' mcp\.json$' <<<"$listing" || bad "ZIP: no mcp.json at the root"
+  for f in scripts/outl-mcp LICENSE README.md; do grep -qxF "$f" <<<"$entries" || bad "ZIP: missing $f"; done
+  grep -qE '^skills/[^/]+/SKILL\.md$' <<<"$entries" || bad "ZIP: no skills/*/SKILL.md"
+  stray="$(grep -vE '^(plugin\.json|mcp\.json|LICENSE|README\.md|scripts/|skills/|assets/)' <<<"$entries")"
+  [[ -z "$stray" ]] || bad "ZIP: unexpected entries at the root: $(tr '\n' ' ' <<<"$stray")"
+  other="$(grep -E '(^|/)\.|(^|/)gemini-extension\.json$|(^|/)hooks/|\.app\.json$|(^|/)cursor-mcp\.json$' <<<"$entries")"
+  [[ -z "$other" ]] || bad "ZIP: hidden files, hooks, apps or another agent's manifest: $(tr '\n' ' ' <<<"$other")"
+  [[ "$(unzip -Z "$zipf" scripts/outl-mcp)" == -rwx* ]] || bad "ZIP: scripts/outl-mcp lost its execute bit"
+  mkdir -p "$tmp/openai/x" && unzip -q "$zipf" -d "$tmp/openai/x"
+  for k in logo composerIcon; do
+    r="$(jq -r "$ui.$k" "$tmp/openai/x/plugin.json")"
+    [[ -f "$tmp/openai/x/$r" ]] || bad "ZIP: $k $r is not in the archive"
+  done
+  [[ -x "$tmp/openai/x/scripts/outl-mcp" ]] || bad "ZIP: scripts/outl-mcp is not executable once unpacked"
+  ok "outl: OpenAI listing limits, one stdio MCP server, ZIP root has plugin.json and mcp.json and nothing else's"
+else
+  bad "scripts/package-openai.sh failed"
+fi
 
 # 3. Punctuation rule: no em dash, en dash or spaced double hyphen in anything we ship
 if grep -rIn --exclude-dir=.git --exclude=validate.sh -e '—' -e '–' -e ' -- ' . | grep -v -e 'claude mcp add' -e 'grok mcp add' -e 'codex mcp add'; then
@@ -193,6 +258,11 @@ JSON
   n="$(printf '%s\n%s\n' "$req" "$req2" | OUTL_BIN="$bin" OUTL_MEMORY_WORKSPACE="$mem" "$M/scripts/outl-memory-mcp" 2>/dev/null | jq -s '[.[] | select(.id == 2)][0].result.tools | length')"
   [[ "${n:-0}" -ge 48 ]] || bad "outl-memory-mcp tools/list returned ${n:-0} tools, expected 48 or more"
   ok "outl-memory: hook output skips superseded memories, MCP wrapper lists $n tools"
+
+  # 4e. the outl plugin's MCP wrapper opens OUTL_WORKSPACE and serves the tools
+  n="$(printf '%s\n%s\n' "$req" "$req2" | OUTL_BIN="$bin" OUTL_WORKSPACE="$W" plugins/outl/scripts/outl-mcp 2>/dev/null | jq -s '[.[] | select(.id == 2)][0].result.tools | length')"
+  [[ "${n:-0}" -ge 48 ]] || bad "outl-mcp tools/list returned ${n:-0} tools, expected 48 or more"
+  ok "outl: MCP wrapper lists $n tools"
 fi
 
 # 5. Query fences, with an outl checkout
