@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "outl": {
+      "command": "${CURSOR_PLUGIN_ROOT}/scripts/outl-mcp",
+      "args": []
+    }
+  }
+}

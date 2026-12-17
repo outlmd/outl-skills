@@ -11,7 +11,7 @@ In Claude Code, run:
 /plugin install outl@outl-skills
 ```
 
-In Codex, run `codex plugin marketplace add outlmd/outl-skills` and install outl from the plugin directory.
+In Codex, run `codex plugin marketplace add outlmd/outl-skills` and install outl from the plugin directory. In the OpenAI plugin directory the plugin is "Desktop only" and needs the `outl` binary installed.
 
 In Antigravity, run `agy plugin install https://github.com/outlmd/outl-skills`.
 
@@ -42,6 +42,6 @@ None of the tools is bundled. When `outl` is missing, the skills tell you how to
 
 ## Scope
 
-This plugin contains skills only, with no MCP server, hooks or background processes. Using it can bring note content you ask about into the conversation, and that content is processed by the AI model you use, not only on your computer. The skills never ask an agent to run `outl import --force`, `outl peer`, `outl doctor --repair` or any `--confirm` command without your say.
+In Claude Code and Gemini CLI this plugin loads skills only. In Codex, Cursor and Grok Build it also declares one MCP server, `outl`: `scripts/outl-mcp` runs `outl mcp serve` on your computer, with the workspace in `OUTL_WORKSPACE`, or the one you last opened in the outl app. Set `OUTL_WORKSPACE` if you never opened one there or use more than one. Other hosts that read an Agent Plugins `mcp.json` may start it too. There are no hooks. Using it can bring note content you ask about into the conversation, and that content is processed by the AI model you use, not only on your computer. The skills never ask an agent to run `outl import --force`, `outl peer`, `outl doctor --repair` or any `--confirm` command without your say.
 
 Source: https://github.com/outlmd/outl-skills

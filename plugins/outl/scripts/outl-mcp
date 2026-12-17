@@ -1,0 +1,31 @@
+#!/bin/sh
+# Starts the outl MCP server (stdio) for the outl plugin.
+#
+#   OUTL_BIN         path to the outl binary (default: outl on PATH)
+#   OUTL_WORKSPACE   workspace to open (default: unset, outl opens the last workspace you used)
+#
+# stdout is the protocol channel, so every message here goes to stderr.
+
+# Desktop apps do not inherit the login shell's PATH, so also look where the documented
+# installs put outl: Homebrew, a Nix profile, and ~/.local/bin for a source build.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:$HOME/.nix-profile/bin:$HOME/.local/bin"
+export PATH
+
+bin="${OUTL_BIN:-outl}"
+ws="${OUTL_WORKSPACE:-}"
+
+if ! command -v "$bin" >/dev/null 2>&1; then
+  echo "outl: cannot find the outl binary ('$bin'). Install outl from https://outl.app/docs/getting-started or set OUTL_BIN to its path." >&2
+  exit 127
+fi
+
+# shellcheck disable=SC2088 # the patterns match a literal ~ on purpose, to expand it here
+case "$ws" in
+  "~") ws="$HOME" ;;
+  "~/"*) ws="$HOME/${ws#"~/"}" ;;
+esac
+
+if [ -n "$ws" ]; then
+  exec "$bin" --workspace "$ws" mcp serve
+fi
+exec "$bin" mcp serve
