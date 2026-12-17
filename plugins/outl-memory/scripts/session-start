@@ -1,0 +1,69 @@
+#!/bin/sh
+# sessionStart hook: reads the outl memory pages for the global scope and for the current project
+# and returns the live memories as additional context. Read only, fails open.
+#
+#   session-start <cursor|claude> [workspace] [max-chars]
+#
+# Hook input (JSON) arrives on stdin. Output is one JSON object, `{}` when there is nothing to add.
+# Settings, first non-empty wins: the arguments, OUTL_MEMORY_WORKSPACE and OUTL_MEMORY_CONTEXT_CHARS,
+# then CLAUDE_PLUGIN_OPTION_WORKSPACE and CLAUDE_PLUGIN_OPTION_CONTEXT_CHARS.
+# Needs python3 (to parse JSON) and outl (OUTL_BIN, default outl on PATH). Without either it prints `{}`.
+
+here="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+host="${1:-cursor}"
+ws="${2:-${OUTL_MEMORY_WORKSPACE:-${CLAUDE_PLUGIN_OPTION_WORKSPACE:-}}}"
+chars="${3:-${OUTL_MEMORY_CONTEXT_CHARS:-${CLAUDE_PLUGIN_OPTION_CONTEXT_CHARS:-4000}}}"
+bin="${OUTL_BIN:-outl}"
+
+empty() { echo '{}'; exit 0; }
+
+command -v python3 >/dev/null 2>&1 || empty
+command -v "$bin" >/dev/null 2>&1 || empty
+case "$chars" in *[!0-9]* | "") chars=4000 ;; esac
+
+tmp="$(mktemp -d 2>/dev/null)" || empty
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+
+dir="$(python3 -I "$here/memory-hook.py" dir 2>/dev/null)"
+[ -d "$dir" ] || dir="$PWD"
+
+# Project name: kebab-case repo name of the origin remote, else of the git top folder, else of the folder.
+# The outl-memory skill describes the same rule.
+kebab() { tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9][^a-z0-9]*/-/g; s/^-//; s/-$//'; }
+name=""
+url="$(git -C "$dir" remote get-url origin 2>/dev/null)"
+if [ -n "$url" ]; then
+  url="${url%/}"
+  url="${url%.git}"
+  name="$(printf '%s' "${url##*[/:]}" | kebab)"
+fi
+if [ -z "$name" ]; then
+  top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)"
+  name="$(basename "${top:-$dir}" | kebab)"
+fi
+
+run_outl() {
+  if command -v timeout >/dev/null 2>&1; then timeout 4 "$bin" "$@"; else "$bin" "$@"; fi
+}
+
+# Read only: `page get` takes no write lock, so it is safe next to a running MCP session.
+fetch() {
+  if [ -n "$ws" ]; then
+    run_outl --workspace "$ws" page get "$1" --json </dev/null >"$2" 2>/dev/null
+  else
+    run_outl page get "$1" --json </dev/null >"$2" 2>/dev/null
+  fi
+}
+
+fetch agent-memory-global "$tmp/global.json"
+specs="agent-memory/global=$tmp/global.json"
+if [ -n "$name" ]; then
+  fetch "agent-memory-$name" "$tmp/project.json"
+  specs="$specs agent-memory/$name=$tmp/project.json"
+fi
+
+# shellcheck disable=SC2086
+out="$(python3 -I "$here/memory-hook.py" render "$host" "$chars" $specs 2>/dev/null)"
+[ -n "$out" ] || empty
+printf '%s\n' "$out"
+exit 0

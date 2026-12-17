@@ -11,6 +11,12 @@
       "source": "./plugins/outl",
       "description": "Work with outl workspaces using the outl CLI and MCP server, and skills for the outl Markdown dialect, queries, journals, structured notes, import and workspace health.",
       "version": "0.1.0"
+    },
+    {
+      "name": "outl-memory",
+      "source": "./plugins/outl-memory",
+      "description": "Make a local outl workspace the persistent memory of your coding agent: a skill to recall and save decisions, preferences and conventions, an MCP server, and session hooks. No account, no API key, no network.",
+      "version": "0.1.0"
     }
   ]
 }

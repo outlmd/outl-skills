@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "outl": {
+      "command": "${CURSOR_PLUGIN_ROOT}/scripts/outl-memory-mcp",
+      "args": [],
+      "env": {
+        "OUTL_MEMORY_WORKSPACE": "${workspace}"
+      }
+    }
+  }
+}

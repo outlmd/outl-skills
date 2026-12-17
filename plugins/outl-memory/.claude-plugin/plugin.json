@@ -1,0 +1,46 @@
+{
+  "name": "outl-memory",
+  "version": "0.1.0",
+  "description": "Make a local outl workspace the persistent memory of your coding agent: a skill to recall and save decisions, preferences and conventions, an MCP server, and session hooks. No account, no API key, no network.",
+  "author": {
+    "name": "outl",
+    "url": "https://outl.app/"
+  },
+  "homepage": "https://outl.app/",
+  "repository": "https://github.com/outlmd/outl-skills",
+  "license": "MIT",
+  "keywords": [
+    "outl",
+    "memory",
+    "agent-memory",
+    "outliner",
+    "markdown",
+    "local-first",
+    "mcp"
+  ],
+  "icon": "./assets/icon.png",
+  "mcpServers": "./claude-mcp.json",
+  "userConfig": {
+    "workspace": {
+      "type": "directory",
+      "title": "outl workspace",
+      "description": "Absolute path of the outl workspace to use as memory. Leave empty to use the workspace you opened last in outl.",
+      "required": false,
+      "default": ""
+    },
+    "context_chars": {
+      "type": "number",
+      "title": "Session context size",
+      "description": "Maximum characters of memory added to the context at session start.",
+      "required": false,
+      "default": 4000
+    },
+    "save_reminder": {
+      "type": "boolean",
+      "title": "Save reminder at the end of a turn",
+      "description": "When on, the agent is asked once at the end of each loop to save durable memories. Adds one turn, so it is off by default.",
+      "required": false,
+      "default": false
+    }
+  }
+}

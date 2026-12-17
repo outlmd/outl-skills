@@ -102,6 +102,28 @@ These commands follow the official Grok marketplace syntax but have not been run
 
 Grok Bot is a separate product from Grok. In a one-to-one chat, ask the Bot to save each skill as a private skill, linking the `SKILL.md` on GitHub. The steps, the skill links and the MCP limits are in [docs/grok-bot.md](docs/grok-bot.md).
 
+## outl-memory plugin
+
+`outl-memory` makes a local outl workspace the persistent memory of a coding agent. The agent recalls saved decisions, preferences and conventions at the start of a task, and saves new ones as blocks on plain Markdown pages you own. No account, no API key, no network. It uses the `outl mcp serve` server and the `outl` CLI you already have.
+
+Install it next to, or instead of, the `outl` plugin:
+
+| Host | Install | Notes |
+| --- | --- | --- |
+| Claude Code | `claude plugin marketplace add outlmd/outl-skills`, then `claude plugin install outl-memory@outl-skills` | Skill, MCP server and hooks |
+| Codex | `codex plugin marketplace add outlmd/outl-skills`, then install `outl-memory` | Skill and MCP server, no hooks (Codex does not wire hooks from plugins) |
+| Grok Build | `grok plugin install outl-memory --trust` | Skill, MCP server and hooks. Not run against a live install |
+
+Setting: `workspace`, optional. Empty by default, and then outl opens the workspace you used last. The `outl-mcp` skill advises always passing `--workspace`, because the last workspace can change under you. Set it if you use more than one. The plugin passes it to the server as `OUTL_MEMORY_WORKSPACE`.
+
+Page layout: one page per scope, `agent-memory-global` for what holds across projects and `agent-memory-<project>` for one codebase. One memory is one top-level block, `#memory #memory/<type> <sentence> [[YYYY-MM-DD]]`, with detail in child blocks.
+
+Hooks (Claude Code and Grok Build): `sessionStart` adds the live memories to the context, `preCompact` reminds the agent to save before the context is summarised, and `stop` asks once at the end of a loop to save. The `stop` reminder is off by default because it adds a turn to every loop. Turn it on with the `save_reminder` setting or `OUTL_MEMORY_SAVE_REMINDER=1`. The hooks read with `outl page get`, never write, and need `python3`. Without it, or without outl, they print `{}` and do nothing.
+
+Privacy: the plugin makes no network call. Recalled memory enters the conversation and is processed by the model you use. The skill never saves secrets.
+
+More in [plugins/outl-memory](plugins/outl-memory/README.md).
+
 ## Quick example
 
 Ask the agent:
@@ -138,7 +160,7 @@ OUTL_SRC=~/src/outl ./scripts/validate.sh     # with an outl checkout, also chec
 
 Open a pull request on this repository. Do not invent outl syntax: add or change examples only if a real `outl` build accepts them. Run the script above before you send the PR.
 
-Update the plugin version in every manifest with `./scripts/bump.sh patch`. The script also accepts `major`, `minor`, or an explicit version like `0.2.0`.
+Update a plugin version in every manifest with `./scripts/bump.sh patch`, or `./scripts/bump.sh outl-memory patch` for the memory plugin. The script also accepts `major`, `minor`, or an explicit version like `0.2.0`.
 
 Gemini CLI reads the latest GitHub release. Publish a release tagged with the version number (for example `0.1.0`). The workflow attaches `outl-gemini.tar.gz`. Do not attach any other file to that release.
 
