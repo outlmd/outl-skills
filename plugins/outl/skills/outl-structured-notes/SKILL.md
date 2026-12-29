@@ -1,6 +1,6 @@
 ---
 name: outl-structured-notes
-description: Write notes into outl as real nested blocks with idempotent, verified writes: one idea per block, title plus sections plus items, markers so reruns never duplicate, person links, task and reminder rules, and a read-back check. Use when an agent or automation records meeting notes, summaries, reports, digests or any recurring content in outl, when the user complains about flat or duplicated blocks, or says structure, nest, outline, idempotent or do not duplicate.
+description: "Write notes into outl as real nested blocks with idempotent, verified writes: one idea per block, title plus sections plus items, markers so reruns never duplicate, person links, task and reminder rules, and a read-back check. Use when an agent or automation records meeting notes, summaries, reports, digests or any recurring content in outl, when the user complains about flat or duplicated blocks, or says structure, nest, outline, idempotent or do not duplicate."
 ---
 
 # Structured notes in outl

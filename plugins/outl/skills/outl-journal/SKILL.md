@@ -1,6 +1,6 @@
 ---
 name: outl-journal
-description: Work with outl daily journals: capture a thought or task into today, read a day or a week, build a standup or weekly review from journals, and link people, projects and dates the outl way. Use when the user mentions their journal, daily note, today's notes, capturing a thought, a standup, a weekly review, or what they did or decided on a given day in outl.
+description: "Work with outl daily journals: capture a thought or task into today, read a day or a week, build a standup or weekly review from journals, and link people, projects and dates the outl way. Use when the user mentions their journal, daily note, today's notes, capturing a thought, a standup, a weekly review, or what they did or decided on a given day in outl."
 ---
 
 # outl journals

@@ -1,6 +1,6 @@
 ---
 name: outl-markdown
-description: Read and write the outl Markdown dialect, which is outline-first Markdown with blocks, key:: value properties, TODO/DOING/DONE tasks, [[page]] links, #tags, [[@person]] mentions and ((blk-xxxxxx)) block references. Use when working with outl pages or journals as .md text, when generating block text for the outl CLI or MCP tools, or when the user mentions outl, outliner blocks, properties, backlinks or block references.
+description: "Read and write the outl Markdown dialect, which is outline-first Markdown with blocks, key:: value properties, TODO/DOING/DONE tasks, [[page]] links, #tags, [[@person]] mentions and ((blk-xxxxxx)) block references. Use when working with outl pages or journals as .md text, when generating block text for the outl CLI or MCP tools, or when the user mentions outl, outliner blocks, properties, backlinks or block references."
 ---
 
 # outl Markdown
